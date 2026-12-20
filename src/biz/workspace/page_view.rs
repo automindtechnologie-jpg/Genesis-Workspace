@@ -1937,6 +1937,7 @@ async fn get_page_view_collab_for_orphaned_view(
       last_edited_time: Default::default(),
       is_locked: Some(false),
       extra: None,
+      has_children: false,
       children: vec![],
     },
     data,
@@ -1993,6 +1994,7 @@ async fn get_page_view_collab_for_view_with_parent(
     last_edited_time: DateTime::from_timestamp(view.last_edited_time, 0).unwrap_or_default(),
     is_locked: view.is_locked,
     extra: view.extra.as_ref().map(|e| parse_extra_field_as_json(e)),
+    has_children: !view.children.is_empty(),
     children: vec![],
   };
   let page_collab_data = match view.layout {

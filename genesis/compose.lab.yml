@@ -1,0 +1,91 @@
+name: genesis-synthetic-lab
+networks:
+  default:
+    internal: true
+services:
+  pg:
+    image: pgvector/pgvector:pg16@sha256:ccc6e83d6e35e931dc7c5def2022729d5a6c370318d099181995567ff1fb4d6b
+    cpus: 0.65
+    mem_limit: 512m
+    environment:
+      POSTGRES_DB: genesis_mock
+      POSTGRES_PASSWORD: ${LAB_PASS:?}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d genesis_mock"]
+      interval: 3s
+      retries: 25
+  redis:
+    image: redis:latest@sha256:298e5b3bc566bade82f46ad5511777a4a07a294097ce16ada2f6a42be5239df5
+    mem_limit: 192m
+    cpus: 0.3
+  minio:
+    image: minio/minio:latest@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
+    mem_limit: 480m
+    cpus: 0.35
+    environment:
+      MINIO_ROOT_USER: genesis-mock
+      MINIO_ROOT_PASSWORD: ${LAB_PASS:?}
+    command: server /data
+  gotrue:
+    image: alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+    cpus: 0.5
+    mem_limit: 256m
+    depends_on:
+      pg: {condition: service_healthy}
+    volumes:
+      - ./toolchain/auth:/mock/auth:ro
+      - ./auth/migrations:/mock/migrations:ro
+    working_dir: /mock
+    entrypoint: ["/bin/sh","-ec","./auth migrate && exec ./auth"]
+    environment:
+      GOTRUE_SITE_URL: https://genesis.invalid
+      GOTRUE_JWT_SECRET: ${LAB_JWT:?}
+      GOTRUE_JWT_EXP: 86400
+      GOTRUE_JWT_ADMIN_GROUP_NAME: supabase_admin
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_MAILER_AUTOCONFIRM: "true"
+      GOTRUE_SMTP_ADMIN_EMAIL: admin@example.invalid
+      API_EXTERNAL_URL: http://gotrue:9999
+      DATABASE_URL: postgres://postgres:${LAB_PASS:?}@pg:5432/genesis_mock?search_path=auth
+      PORT: 9999
+  cloud:
+    image: rust:1.86.0-bookworm@sha256:300ec56abce8cc9448ddea2172747d048ed902a3090e6b57babb2bf19f754081
+    cpus: 1
+    mem_limit: 1152m
+    depends_on: [gotrue,redis,minio]
+    entrypoint: ["/mock/cloud"]
+    volumes:
+      - ./toolchain/cloud:/mock/cloud:ro
+    environment:
+      RUST_LOG: warn
+      APPFLOWY_ENVIRONMENT: production
+      APPFLOWY_APPLICATION_HOST: 0.0.0.0
+      APPFLOWY_ACCESS_CONTROL: "true"
+      APPFLOWY_DATABASE_URL: postgres://postgres:${LAB_PASS:?}@pg:5432/genesis_mock
+      APPFLOWY_DATABASE_MAX_CONNECTIONS: 15
+      APPFLOWY_REDIS_URI: redis://redis:6379
+      APPFLOWY_GOTRUE_JWT_SECRET: ${LAB_JWT:?}
+      APPFLOWY_GOTRUE_BASE_URL: http://gotrue:9999
+      APPFLOWY_S3_MINIO_URL: http://minio:9000
+      APPFLOWY_S3_ACCESS_KEY: genesis-mock
+      APPFLOWY_S3_SECRET_KEY: ${LAB_PASS:?}
+      APPFLOWY_S3_REGION: us-east-1
+      APPFLOWY_S3_BUCKET: genesis-mock
+      APPFLOWY_S3_CREATE_BUCKET: "true"
+      APPFLOWY_S3_USE_MINIO: "true"
+      APPFLOWY_NOTIFICATION_ENABLE_EMAIL: "false"
+      APPFLOWY_MAILER_SMTP_HOST: mail.invalid
+      APPFLOWY_MAILER_SMTP_EMAIL: lab@example.com
+      APPFLOWY_WEB_URL: https://genesis.invalid
+      AI_SERVER_HOST: mock-disabled.invalid
+  probe:
+    profiles: [check]
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM python:3.13-slim
+        RUN pip install --no-cache-dir httpx==0.28.1
+    volumes:
+      - ./check_backend.py:/check.py:ro
+    read_only: true
+    entrypoint: ["python", "-B", "/check.py"]

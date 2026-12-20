@@ -206,6 +206,18 @@ fn to_folder_view(
     last_edited_time: DateTime::from_timestamp(view.last_edited_time, 0).unwrap_or_default(),
     is_locked: view.is_locked,
     extra,
+    has_children: !children.is_empty()
+      || (depth == max_depth
+        && view.children.iter().any(|child| {
+          Uuid::parse_str(&child.id).is_ok_and(|id| {
+            !private_space_and_trash_views
+              .view_ids_in_trash
+              .contains(&id)
+              && !private_space_and_trash_views
+                .other_private_space_ids
+                .contains(&id)
+          })
+        })),
     children,
   })
 }
@@ -247,6 +259,7 @@ pub fn section_items_to_favorite_folder_view(
           layout: to_dto_view_layout(&v.layout),
           is_locked: v.is_locked,
           extra,
+          has_children: !v.children.is_empty(),
           children: vec![],
         };
         FavoriteFolderView {
@@ -288,6 +301,7 @@ pub fn section_items_to_recent_folder_view(
           layout: to_dto_view_layout(&v.layout),
           is_locked: v.is_locked,
           extra: v.extra.as_ref().map(|e| parse_extra_field_as_json(e)),
+          has_children: !v.children.is_empty(),
           children: vec![],
         };
         RecentFolderView {
@@ -327,6 +341,7 @@ pub fn section_items_to_trash_folder_view(
           layout: to_dto_view_layout(&v.layout),
           is_locked: v.is_locked,
           extra: v.extra.as_ref().map(|e| parse_extra_field_as_json(e)),
+          has_children: !v.children.is_empty(),
           children: vec![],
         };
         TrashFolderView {

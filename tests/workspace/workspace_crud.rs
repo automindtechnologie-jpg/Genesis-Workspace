@@ -39,6 +39,7 @@ async fn workspace_list_database() {
           id: "wdX8DG".to_string(),
           name: "Multiselect".to_string(),
           field_type: "MultiSelect".to_string(),
+          field_type_id: 4,
           type_option: {
             let mut options = HashMap::new();
             options.insert(
@@ -67,6 +68,7 @@ async fn workspace_list_database() {
           id: "SqwRg1".to_string(),
           name: "Status".to_string(),
           field_type: "SingleSelect".to_string(),
+          field_type_id: 3,
           type_option: {
             let mut options = HashMap::new();
             options.insert(
@@ -88,6 +90,7 @@ async fn workspace_list_database() {
           id: "phVRgL".to_string(),
           name: "Description".to_string(),
           field_type: "RichText".to_string(),
+          field_type_id: 0,
           type_option: {
             let mut options = HashMap::new();
             options.insert("data".to_string(), json!(""));
@@ -99,6 +102,7 @@ async fn workspace_list_database() {
           id: "KinVda".to_string(),
           name: "Tasks".to_string(),
           field_type: "Checklist".to_string(),
+          field_type_id: 7,
           type_option: HashMap::new(),
           is_primary: false,
         },
@@ -106,6 +110,7 @@ async fn workspace_list_database() {
           id: "3AE6iK".to_string(),
           name: "Last modified".to_string(),
           field_type: "LastEditedTime".to_string(),
+          field_type_id: 8,
           type_option: {
             let mut options = HashMap::new();
             options.insert("date_format".to_string(), json!(3));

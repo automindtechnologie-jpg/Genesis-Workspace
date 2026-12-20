@@ -237,6 +237,7 @@ pub struct UpdatePageExtraParams {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FavoritePageParams {
   pub is_favorite: bool,
+  #[serde(default)]
   pub is_pinned: bool,
 }
 
@@ -348,6 +349,8 @@ pub struct FolderView {
   pub is_locked: Option<bool>,
   /// contains fields like `is_space`, and font information
   pub extra: Option<serde_json::Value>,
+  #[serde(default)]
+  pub has_children: bool,
   pub children: Vec<FolderView>,
 }
 
@@ -533,6 +536,8 @@ pub struct AFDatabaseField {
   pub id: String,
   pub name: String,
   pub field_type: String,
+  #[serde(default)]
+  pub field_type_id: i64,
   pub type_option: HashMap<String, serde_json::Value>,
   pub is_primary: bool,
 }

@@ -526,7 +526,11 @@ impl CollabCache {
     let mut dirty_queries = Vec::new();
 
     for query in queries {
-      if self.is_dirty_since(&query.object_id, MillisSeconds::now()) {
+      // A row update can be newer than its snapshot but older than this read.
+      // Compare with the stored revision in get_full_collab before serving cells.
+      if matches!(query.collab_type, CollabType::DatabaseRow)
+        || self.is_dirty_since(&query.object_id, MillisSeconds::now())
+      {
         dirty_queries.push(query);
       } else {
         clean_queries.push(query);

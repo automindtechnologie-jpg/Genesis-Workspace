@@ -770,6 +770,7 @@ pub async fn get_database_fields(
       id: field.id,
       name: field.name,
       field_type: format!("{:?}", field_type),
+      field_type_id: field.field_type,
       type_option: type_options_serde(&field.type_options, &field_type),
       is_primary: field.is_primary,
     });
