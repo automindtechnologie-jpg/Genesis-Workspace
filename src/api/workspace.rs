@@ -1746,27 +1746,69 @@ async fn unpublish_page_handler(
   Ok(Json(AppResponse::Ok()))
 }
 
+// Preserve the original two-field request for non-embedded views.
+#[derive(serde::Deserialize)]
+struct LinkedViewRequest {
+  #[serde(flatten)]
+  view: CreatePageDatabaseViewParams,
+  database_id: Option<Uuid>,
+  parent_view_id: Option<Uuid>,
+  #[serde(default)]
+  embedded: bool,
+}
+
+impl LinkedViewRequest {
+  fn validate_parent(&self, parent: Uuid) -> Result<(), AppError> {
+    if self.parent_view_id.is_some_and(|id| id != parent)
+      || self.embedded != self.database_id.is_some()
+    {
+      return Err(AppError::InvalidRequest(
+        "Invalid embedded view destination".into(),
+      ));
+    }
+    Ok(())
+  }
+}
+
 async fn post_page_database_view_handler(
   user_uuid: UserUuid,
   path: web::Path<(Uuid, Uuid)>,
-  payload: Json<CreatePageDatabaseViewParams>,
+  payload: Json<LinkedViewRequest>,
   state: Data<AppState>,
 
   req: HttpRequest,
-) -> Result<Json<AppResponse<()>>> {
+) -> Result<Json<AppResponse<Page>>> {
   let uid = state.user_cache.get_user_uid(&user_uuid).await?;
   let user = realtime_user_for_web_request(req.headers(), uid)?;
   let (workspace_uuid, view_id) = path.into_inner();
-  create_database_view(
+  payload.validate_parent(view_id)?;
+  if let Some(id) = payload.database_id {
+    state
+      .workspace_access_control
+      .enforce_action(&uid, &workspace_uuid, Action::Write)
+      .await?;
+    for object in [view_id, id] {
+      state
+        .collab_access_control
+        .enforce_action(&workspace_uuid, &uid, &object, Action::Write)
+        .await?;
+    }
+  }
+  let page = create_database_view(
     &state,
     user,
     workspace_uuid,
     &view_id,
-    &payload.layout,
-    payload.name.as_deref(),
+    &payload.view.layout,
+    payload.view.name.as_deref(),
+    payload.database_id,
   )
   .await?;
-  Ok(Json(AppResponse::Ok()))
+  if payload.embedded {
+    Ok(Json(AppResponse::Ok().with_data(page)))
+  } else {
+    Ok(Json(AppResponse::Ok()))
+  }
 }
 
 async fn update_page_view_handler(

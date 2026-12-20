@@ -175,6 +175,8 @@ pub struct Space {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Page {
   pub view_id: Uuid,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub database_id: Option<Uuid>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

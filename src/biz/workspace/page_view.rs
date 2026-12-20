@@ -229,7 +229,10 @@ pub async fn create_folder_view(
     )
     .await?;
   }
-  Ok(Page { view_id })
+  Ok(Page {
+    view_id,
+    database_id: None,
+  })
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1117,7 +1120,10 @@ async fn create_document_page(
   )
   .await?;
   state.metrics.collab_metrics.observe_pg_tx(start.elapsed());
-  Ok(Page { view_id })
+  Ok(Page {
+    view_id,
+    database_id: None,
+  })
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1291,7 +1297,10 @@ async fn create_database_page(
   )
   .await?;
   state.metrics.collab_metrics.observe_pg_tx(start.elapsed());
-  Ok(Page { view_id: *view_id })
+  Ok(Page {
+    view_id: *view_id,
+    database_id: Some(database_id),
+  })
 }
 
 async fn get_rag_ids(folder: &Folder, parent_view_id: &Uuid, uid: i64) -> Vec<Uuid> {
@@ -1354,7 +1363,10 @@ async fn create_chat_page(
     folder_update,
   )
   .await?;
-  Ok(Page { view_id })
+  Ok(Page {
+    view_id,
+    database_id: None,
+  })
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2159,7 +2171,8 @@ pub async fn create_database_view(
   database_view_id: &Uuid,
   view_layout: &ViewLayout,
   name: Option<&str>,
-) -> Result<(), AppError> {
+  linked_database_id: Option<Uuid>,
+) -> Result<Page, AppError> {
   let database_layout = match view_layout {
     ViewLayout::Grid => DatabaseLayout::Grid,
     ViewLayout::Board => DatabaseLayout::Board,
@@ -2182,12 +2195,13 @@ pub async fn create_database_view(
     workspace_id,
   )
   .await?;
-  let database_id: Uuid = workspace_database
-    .get_database_meta_with_view_id(&database_view_id.to_string())
-    .ok_or(AppError::NoRequiredData(format!(
-      "Database view {} not found",
-      database_view_id
-    )))?
+  // Genesis: a document parent and the source database are separate objects.
+  let meta = match linked_database_id {
+    Some(id) => workspace_database.get_database_meta(&id.to_string()),
+    None => workspace_database.get_database_meta_with_view_id(&database_view_id.to_string()),
+  };
+  let database_id: Uuid = meta
+    .ok_or_else(|| AppError::RecordNotFound("Database not linked to this workspace".into()))?
     .database_id
     .parse()?;
   let mut database_collab = get_latest_collab(
@@ -2302,7 +2316,10 @@ pub async fn create_database_view(
   )
   .await?;
 
-  Ok(())
+  Ok(Page {
+    view_id: new_view_id,
+    database_id: Some(database_id),
+  })
 }
 
 #[instrument(level = "debug", skip_all)]
